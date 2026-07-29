@@ -313,7 +313,11 @@ enum DashboardWidget {
     platforms: desktopPlatforms,
   ),
   intranetIp(GridItem(crossAxisCellCount: 4, child: IntranetIP())),
-  memoryInfo(GridItem(crossAxisCellCount: 4, child: MemoryInfo()));
+  memoryInfo(GridItem(crossAxisCellCount: 4, child: MemoryInfo())),
+  tunMtu(
+    GridItem(crossAxisCellCount: 4, child: TunMtu()),
+    platforms: desktopPlatforms,
+  );
 
   final GridItem widget;
   final List<SupportPlatform> platforms;

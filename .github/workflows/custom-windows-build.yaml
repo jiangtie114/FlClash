@@ -1,0 +1,72 @@
+name: Build custom Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/tun-mtu-no-updates
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.44.4'
+
+concurrency:
+  group: custom-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Generate, test, and build Windows
+    runs-on: Windows-2022
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Enable Git long paths
+        shell: pwsh
+        run: git config --global core.longpaths true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.4'
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate models and providers
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate localizations
+        run: dart run intl_utils:generate
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test --reporter expanded
+
+      - name: Package Windows
+        run: dart setup.dart windows --env stable --targets exe,zip -v
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-custom-windows-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

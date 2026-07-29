@@ -104,7 +104,7 @@ void main() {
       expect(restored.openLogs, false);
       expect(restored.closeConnections, true);
       expect(restored.isAnimateToPage, true);
-      expect(restored.autoCheckUpdate, true);
+      expect(restored.autoCheckUpdate, false);
       expect(restored.showLabel, false);
       expect(restored.minimizeOnExit, true);
       expect(restored.restoreStrategy, RestoreStrategy.compatible);
@@ -115,6 +115,7 @@ void main() {
     test('custom values survive round-trip', () {
       const props = AppSettingProps(
         locale: 'zh_CN',
+        dashboardWidgets: [DashboardWidget.tunMtu],
         onlyStatisticsProxy: true,
         autoLaunch: true,
         closeConnections: false,
@@ -126,6 +127,7 @@ void main() {
         AppSettingProps.fromJson,
       );
       expect(restored.locale, 'zh_CN');
+      expect(restored.dashboardWidgets, [DashboardWidget.tunMtu]);
       expect(restored.onlyStatisticsProxy, true);
       expect(restored.autoLaunch, true);
       expect(restored.closeConnections, false);
@@ -235,6 +237,29 @@ void main() {
       expect(restored.systemProxy, false);
       expect(restored.bypassDomain, ['example.com']);
       expect(restored.routeMode, RouteMode.bypassPrivate);
+    });
+  });
+
+  group('Tun JSON round-trip', () {
+    test('default MTU is omitted from JSON', () {
+      final json = const Tun().toJson();
+
+      expect(json.containsKey('mtu'), false);
+    });
+
+    test('custom MTU survives round-trip', () {
+      const tun = Tun(mtu: 1500);
+      final restored = roundTrip(() => tun.toJson(), Tun.fromJson);
+
+      expect(tun.toJson()['mtu'], 1500);
+      expect(restored.mtu, 1500);
+    });
+
+    test('MTU can be reset to default', () {
+      final tun = const Tun(mtu: 1500).copyWith(mtu: null);
+
+      expect(tun.mtu, null);
+      expect(tun.toJson().containsKey('mtu'), false);
     });
   });
 
