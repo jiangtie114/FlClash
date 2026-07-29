@@ -63,6 +63,18 @@ jobs:
       - name: Package Windows
         run: dart setup.dart windows --env stable --targets exe,zip -v
 
+      - name: Verify Windows package
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath 'dist')) {
+            throw 'Windows packaging did not create the dist directory.'
+          }
+          $packages = @(Get-ChildItem -LiteralPath 'dist' -File -Recurse)
+          if ($packages.Count -eq 0) {
+            throw 'Windows packaging created no package files.'
+          }
+          $packages | Select-Object FullName, Length
+
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:

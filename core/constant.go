@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const defaultTunMTU = 9000
+const defaultTunMTU uint32 = 9000
 
 type InitParams struct {
 	HomeDir string `json:"home-dir"`
@@ -44,7 +44,7 @@ type tunSchema struct {
 	Enable       bool               `yaml:"enable" json:"enable"`
 	Device       *string            `yaml:"device" json:"device"`
 	Stack        *constant.TUNStack `yaml:"stack" json:"stack"`
-	MTU          *int               `yaml:"mtu" json:"mtu,omitempty"`
+	MTU          *uint32            `yaml:"mtu" json:"mtu,omitempty"`
 	DNSHijack    *[]string          `yaml:"dns-hijack" json:"dns-hijack"`
 	AutoRoute    *bool              `yaml:"auto-route" json:"auto-route"`
 	RouteAddress *[]netip.Prefix    `yaml:"route-address" json:"route-address,omitempty"`
