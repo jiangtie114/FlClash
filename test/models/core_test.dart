@@ -46,6 +46,26 @@ void main() {
       expect(params.allowLan, true);
       expect(params.mode, Mode.rule);
       expect(params.logLevel, LogLevel.info);
+      expect(params.interfaceName, '');
+    });
+
+    test('fromJson reads the selected outbound interface', () {
+      final json = {
+        'tun': {'enable': true},
+        'mixed-port': 7890,
+        'allow-lan': true,
+        'find-process-mode': 'off',
+        'mode': 'rule',
+        'log-level': 'info',
+        'ipv6': false,
+        'tcp-concurrent': false,
+        'interface-name': 'WLAN',
+        'external-controller': '',
+        'unified-delay': false,
+      };
+      final params = UpdateParams.fromJson(json);
+
+      expect(params.interfaceName, 'WLAN');
     });
   });
 
