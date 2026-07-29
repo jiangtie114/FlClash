@@ -112,6 +112,14 @@ void main() {
       expect(restored.testUrl, defaultTestUrl);
     });
 
+    test('default dashboard includes TUN MTU control', () {
+      expect(defaultDashboardWidgets, contains(DashboardWidget.tunMtu));
+      expect(
+        defaultDashboardWidgets.indexOf(DashboardWidget.tunMtu),
+        defaultDashboardWidgets.indexOf(DashboardWidget.tunButton) + 1,
+      );
+    });
+
     test('custom values survive round-trip', () {
       const props = AppSettingProps(
         locale: 'zh_CN',
@@ -144,6 +152,70 @@ void main() {
     test('safeFromJson returns default on invalid JSON', () {
       final result = AppSettingProps.safeFromJson({'invalid': 'data'});
       expect(result, isA<AppSettingProps>());
+    });
+  });
+
+  group('Migration v2', () {
+    test('adds TUN MTU control after the TUN button', () {
+      final data = MigrationData(
+        configMap: {
+          'appSettingProps': {
+            'dashboardWidgets': [
+              DashboardWidget.networkSpeed.name,
+              DashboardWidget.tunButton.name,
+              DashboardWidget.outboundMode.name,
+            ],
+          },
+        },
+      );
+
+      final migrated = migrateDashboardWidgetsToV2(data);
+      final appSettingProps =
+          migrated.configMap!['appSettingProps'] as Map<String, Object?>;
+
+      expect(appSettingProps['dashboardWidgets'], [
+        DashboardWidget.networkSpeed.name,
+        DashboardWidget.tunButton.name,
+        DashboardWidget.tunMtu.name,
+        DashboardWidget.outboundMode.name,
+      ]);
+    });
+
+    test('does not duplicate an existing TUN MTU control', () {
+      final widgets = [
+        DashboardWidget.tunButton.name,
+        DashboardWidget.tunMtu.name,
+      ];
+      final data = MigrationData(
+        configMap: {
+          'appSettingProps': {'dashboardWidgets': widgets},
+        },
+      );
+
+      final migrated = migrateDashboardWidgetsToV2(data);
+      final appSettingProps =
+          migrated.configMap!['appSettingProps'] as Map<String, Object?>;
+
+      expect(appSettingProps['dashboardWidgets'], widgets);
+    });
+
+    test('appends TUN MTU control when the TUN button is absent', () {
+      final data = MigrationData(
+        configMap: {
+          'appSettingProps': {
+            'dashboardWidgets': [DashboardWidget.networkSpeed.name],
+          },
+        },
+      );
+
+      final migrated = migrateDashboardWidgetsToV2(data);
+      final appSettingProps =
+          migrated.configMap!['appSettingProps'] as Map<String, Object?>;
+
+      expect(appSettingProps['dashboardWidgets'], [
+        DashboardWidget.networkSpeed.name,
+        DashboardWidget.tunMtu.name,
+      ]);
     });
   });
 

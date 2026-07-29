@@ -1,5 +1,32 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+
+MigrationData migrateDashboardWidgetsToV2(MigrationData data) {
+  final configMap = data.configMap;
+  final appSettingProps = configMap?['appSettingProps'];
+  if (configMap == null || appSettingProps is! Map<String, Object?>) {
+    return data;
+  }
+  final dashboardWidgets = appSettingProps['dashboardWidgets'];
+  if (dashboardWidgets is! List ||
+      dashboardWidgets.contains(DashboardWidget.tunMtu.name)) {
+    return data;
+  }
+  final migratedDashboardWidgets = List<Object?>.from(dashboardWidgets);
+  final tunButtonIndex = migratedDashboardWidgets.indexOf(
+    DashboardWidget.tunButton.name,
+  );
+  migratedDashboardWidgets.insert(
+    tunButtonIndex >= 0 ? tunButtonIndex + 1 : migratedDashboardWidgets.length,
+    DashboardWidget.tunMtu.name,
+  );
+  final migratedAppSettingProps = Map<String, Object?>.from(appSettingProps)
+    ..['dashboardWidgets'] = migratedDashboardWidgets;
+  final migratedConfigMap = Map<String, Object?>.from(configMap)
+    ..['appSettingProps'] = migratedAppSettingProps;
+  return data.copyWith(configMap: migratedConfigMap);
+}
 
 class Migration {
   static Migration? _instance;
@@ -7,7 +34,7 @@ class Migration {
 
   Migration._internal();
 
-  final currentVersion = 1;
+  final currentVersion = 2;
 
   factory Migration() {
     _instance ??= Migration._internal();
@@ -39,6 +66,9 @@ class Migration {
         await preferences.clearClashConfig();
       }
       data = await _oldToNow(configMap);
+    }
+    if (_oldVersion <= 1) {
+      data = migrateDashboardWidgetsToV2(data);
     }
     final res = await sync(data);
     await preferences.setVersion(currentVersion);
