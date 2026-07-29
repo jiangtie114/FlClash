@@ -41,6 +41,7 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.systemProxyButton,
   DashboardWidget.tunButton,
   DashboardWidget.tunMtu,
+  DashboardWidget.outboundInterface,
   DashboardWidget.outboundMode,
   DashboardWidget.networkDetection,
   DashboardWidget.trafficUsage,

@@ -120,6 +120,17 @@ void main() {
       );
     });
 
+    test('default dashboard includes outbound interface control', () {
+      expect(
+        defaultDashboardWidgets,
+        contains(DashboardWidget.outboundInterface),
+      );
+      expect(
+        defaultDashboardWidgets.indexOf(DashboardWidget.outboundInterface),
+        defaultDashboardWidgets.indexOf(DashboardWidget.tunMtu) + 1,
+      );
+    });
+
     test('custom values survive round-trip', () {
       const props = AppSettingProps(
         locale: 'zh_CN',
@@ -215,6 +226,76 @@ void main() {
       expect(appSettingProps['dashboardWidgets'], [
         DashboardWidget.networkSpeed.name,
         DashboardWidget.tunMtu.name,
+      ]);
+    });
+  });
+
+  group('Migration v3', () {
+    test('adds outbound interface control after the TUN MTU control', () {
+      final data = MigrationData(
+        configMap: {
+          'appSettingProps': {
+            'dashboardWidgets': [
+              DashboardWidget.networkSpeed.name,
+              DashboardWidget.tunButton.name,
+              DashboardWidget.tunMtu.name,
+              DashboardWidget.outboundMode.name,
+            ],
+          },
+        },
+      );
+
+      final migrated = migrateDashboardWidgetsToV3(data);
+      final appSettingProps =
+          migrated.configMap!['appSettingProps'] as Map<String, Object?>;
+
+      expect(appSettingProps['dashboardWidgets'], [
+        DashboardWidget.networkSpeed.name,
+        DashboardWidget.tunButton.name,
+        DashboardWidget.tunMtu.name,
+        DashboardWidget.outboundInterface.name,
+        DashboardWidget.outboundMode.name,
+      ]);
+    });
+
+    test('does not duplicate an existing outbound interface control', () {
+      final widgets = [
+        DashboardWidget.tunMtu.name,
+        DashboardWidget.outboundInterface.name,
+      ];
+      final data = MigrationData(
+        configMap: {
+          'appSettingProps': {'dashboardWidgets': widgets},
+        },
+      );
+
+      final migrated = migrateDashboardWidgetsToV3(data);
+      final appSettingProps =
+          migrated.configMap!['appSettingProps'] as Map<String, Object?>;
+
+      expect(appSettingProps['dashboardWidgets'], widgets);
+    });
+
+    test('adds outbound interface control after TUN when MTU is absent', () {
+      final data = MigrationData(
+        configMap: {
+          'appSettingProps': {
+            'dashboardWidgets': [
+              DashboardWidget.networkSpeed.name,
+              DashboardWidget.tunButton.name,
+            ],
+          },
+        },
+      );
+
+      final migrated = migrateDashboardWidgetsToV3(data);
+      final appSettingProps =
+          migrated.configMap!['appSettingProps'] as Map<String, Object?>;
+
+      expect(appSettingProps['dashboardWidgets'], [
+        DashboardWidget.networkSpeed.name,
+        DashboardWidget.tunButton.name,
+        DashboardWidget.outboundInterface.name,
       ]);
     });
   });
@@ -344,6 +425,7 @@ void main() {
       expect(config.mode, Mode.rule);
       expect(config.externalController, ExternalControllerStatus.close);
       expect(config.geodataLoader, GeodataLoader.memconservative);
+      expect(config.interfaceName, '');
     });
 
     test('custom values survive round-trip', () {
@@ -354,6 +436,7 @@ void main() {
         logLevel: LogLevel.debug,
         externalController: ExternalControllerStatus.open,
         geodataLoader: GeodataLoader.memconservative,
+        interfaceName: '以太网',
       );
 
       final restored = roundTrip(
@@ -367,6 +450,28 @@ void main() {
       expect(restored.logLevel, LogLevel.debug);
       expect(restored.externalController, ExternalControllerStatus.open);
       expect(restored.geodataLoader, GeodataLoader.memconservative);
+      expect(restored.interfaceName, '以太网');
+      expect(config.toJson()['interface-name'], '以太网');
+    });
+  });
+
+  group('UpdateParams JSON', () {
+    test('passes the selected outbound interface to the core', () {
+      const params = UpdateParams(
+        tun: Tun(),
+        mixedPort: 7890,
+        allowLan: false,
+        findProcessMode: FindProcessMode.always,
+        mode: Mode.rule,
+        logLevel: LogLevel.error,
+        ipv6: false,
+        tcpConcurrent: true,
+        interfaceName: 'WLAN',
+        externalController: ExternalControllerStatus.close,
+        unifiedDelay: true,
+      );
+
+      expect(params.toJson()['interface-name'], 'WLAN');
     });
   });
 

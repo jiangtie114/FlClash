@@ -28,13 +28,47 @@ MigrationData migrateDashboardWidgetsToV2(MigrationData data) {
   return data.copyWith(configMap: migratedConfigMap);
 }
 
+MigrationData migrateDashboardWidgetsToV3(MigrationData data) {
+  final configMap = data.configMap;
+  final appSettingProps = configMap?['appSettingProps'];
+  if (configMap == null || appSettingProps is! Map<String, Object?>) {
+    return data;
+  }
+  final dashboardWidgets = appSettingProps['dashboardWidgets'];
+  if (dashboardWidgets is! List ||
+      dashboardWidgets.contains(DashboardWidget.outboundInterface.name)) {
+    return data;
+  }
+  final migratedDashboardWidgets = List<Object?>.from(dashboardWidgets);
+  final tunMtuIndex = migratedDashboardWidgets.indexOf(
+    DashboardWidget.tunMtu.name,
+  );
+  final tunButtonIndex = migratedDashboardWidgets.indexOf(
+    DashboardWidget.tunButton.name,
+  );
+  final insertIndex = tunMtuIndex >= 0
+      ? tunMtuIndex + 1
+      : tunButtonIndex >= 0
+      ? tunButtonIndex + 1
+      : migratedDashboardWidgets.length;
+  migratedDashboardWidgets.insert(
+    insertIndex,
+    DashboardWidget.outboundInterface.name,
+  );
+  final migratedAppSettingProps = Map<String, Object?>.from(appSettingProps)
+    ..['dashboardWidgets'] = migratedDashboardWidgets;
+  final migratedConfigMap = Map<String, Object?>.from(configMap)
+    ..['appSettingProps'] = migratedAppSettingProps;
+  return data.copyWith(configMap: migratedConfigMap);
+}
+
 class Migration {
   static Migration? _instance;
   late int _oldVersion;
 
   Migration._internal();
 
-  final currentVersion = 2;
+  final currentVersion = 3;
 
   factory Migration() {
     _instance ??= Migration._internal();
@@ -69,6 +103,9 @@ class Migration {
     }
     if (_oldVersion <= 1) {
       data = migrateDashboardWidgetsToV2(data);
+    }
+    if (_oldVersion <= 2) {
+      data = migrateDashboardWidgetsToV3(data);
     }
     final res = await sync(data);
     await preferences.setVersion(currentVersion);

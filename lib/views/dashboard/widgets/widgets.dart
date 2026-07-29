@@ -6,3 +6,4 @@ export 'quick_options.dart';
 export 'traffic_usage.dart';
 export 'memory_info.dart';
 export 'tun_mtu.dart';
+export 'outbound_interface.dart';

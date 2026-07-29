@@ -317,6 +317,10 @@ enum DashboardWidget {
   tunMtu(
     GridItem(crossAxisCellCount: 4, child: TunMtu()),
     platforms: desktopPlatforms,
+  ),
+  outboundInterface(
+    GridItem(crossAxisCellCount: 4, child: OutboundInterface()),
+    platforms: desktopPlatforms,
   );
 
   final GridItem widget;

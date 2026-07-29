@@ -114,7 +114,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
 
   rawConfig['external-controller'] = realPatchConfig.externalController.value;
   rawConfig['external-ui'] = '';
-  rawConfig['interface-name'] = '';
+  rawConfig['interface-name'] = realPatchConfig.interfaceName;
   rawConfig['external-ui-url'] = '';
   rawConfig['tcp-concurrent'] = realPatchConfig.tcpConcurrent;
   rawConfig['unified-delay'] = realPatchConfig.unifiedDelay;

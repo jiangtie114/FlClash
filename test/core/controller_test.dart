@@ -34,6 +34,7 @@ void main() {
         logLevel: LogLevel.info,
         ipv6: false,
         tcpConcurrent: false,
+        interfaceName: '',
         externalController: ExternalControllerStatus.close,
         unifiedDelay: false,
       ),
@@ -107,6 +108,7 @@ void main() {
         logLevel: LogLevel.info,
         ipv6: false,
         tcpConcurrent: false,
+        interfaceName: '以太网',
         externalController: ExternalControllerStatus.close,
         unifiedDelay: false,
       );

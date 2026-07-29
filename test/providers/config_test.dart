@@ -213,7 +213,12 @@ void main() {
       container.read(overrideDnsProvider.notifier).update((_) => true);
       container
           .read(patchClashConfigProvider.notifier)
-          .update((_) => const PatchClashConfig(mixedPort: 7890));
+          .update(
+            (_) => const PatchClashConfig(
+              mixedPort: 7890,
+              interfaceName: '以太网',
+            ),
+          );
       container
           .read(excludeSSIDsProvider.notifier)
           .update((_) => ['Office Wi-Fi']);
@@ -222,6 +227,7 @@ void main() {
       expect(config.currentProfileId, 99);
       expect(config.overrideDns, true);
       expect(config.patchClashConfig.mixedPort, 7890);
+      expect(config.patchClashConfig.interfaceName, '以太网');
       expect(config.excludeSSIDs, ['Office Wi-Fi']);
     });
   });
