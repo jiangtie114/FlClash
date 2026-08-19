@@ -1,3 +1,4 @@
+import 'package:fl_clash/manager/windows_mobile_hotspot_detector.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +28,8 @@ void main() {
     expect(otherPlatform.dnsHijack, ['any:53']);
   });
 
+  _diagnosticProbeTests();
+
   test('does not change DNS hijacking for a disabled TUN', () {
     const tun = Tun(enable: false, dnsHijack: ['any:53']);
     final result = applyWindowsMobileHotspotDnsPolicy(
@@ -35,5 +38,30 @@ void main() {
       isWindows: true,
     );
     expect(result.dnsHijack, ['any:53']);
+  });
+}
+
+void _diagnosticProbeTests() {
+  test('parses hotspot probe diagnostics', () {
+    final probe = WindowsMobileHotspotProbe.fromJson({
+      'active': true,
+      'serviceStatus': 'Running',
+      'hotspotAdapters': [
+        {'name': 'Local Area Connection* 10', 'status': 'Up'},
+      ],
+      'hotspotAddresses': [
+        {'address': '192.168.137.1', 'ifIndex': 20},
+      ],
+      'tcpStateCounts': {'Established': 3, 'SynSent': 2},
+      'synSent': [
+        {'remoteAddress': '203.0.113.10', 'remotePort': 443},
+      ],
+    });
+
+    expect(probe.active, isTrue);
+    expect(probe.serviceStatus, 'Running');
+    expect(probe.addresses.single['address'], '192.168.137.1');
+    expect(probe.tcpStateCounts['SynSent'], 2);
+    expect(probe.synSent.single['remotePort'], 443);
   });
 }

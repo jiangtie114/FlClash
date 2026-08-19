@@ -5,6 +5,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/manager/windows_mobile_hotspot_diagnostics.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/service.dart';
@@ -185,14 +186,37 @@ class SetupAction extends _$SetupAction {
     debouncer.call(FunctionTag.updateConfig, () async {
       await globalState.safeRun(() async {
         final updateParams = ref.read(updateParamsProvider);
+        final hotspotActive = ref.read(windowsMobileHotspotProvider);
         final res = await _requestAdmin(updateParams.tun.enable);
         if (res.isError) return;
         final realTunEnable = ref.read(realTunEnableProvider);
-        final message = await coreController.updateConfig(
-          updateParams.copyWith.tun(enable: realTunEnable),
-        );
-        ref.read(checkIpNumProvider.notifier).add();
-        if (message.isNotEmpty) throw message;
+        try {
+          final message = await coreController.updateConfig(
+            updateParams.copyWith.tun(enable: realTunEnable),
+          );
+          await windowsMobileHotspotDiagnostics.recordEvent(
+            'core_update_config',
+            {
+              'hotspotActive': hotspotActive,
+              'tunEnable': updateParams.tun.enable,
+              'dnsHijack': updateParams.tun.dnsHijack,
+              'result': message.isEmpty ? 'success' : 'core_message',
+              if (message.isNotEmpty) 'message': message,
+            },
+          );
+          ref.read(checkIpNumProvider.notifier).add();
+          if (message.isNotEmpty) throw message;
+        } catch (error) {
+          await windowsMobileHotspotDiagnostics.recordEvent(
+            'core_update_config',
+            {
+              'hotspotActive': hotspotActive,
+              'result': 'error',
+              'error': error.toString(),
+            },
+          );
+          rethrow;
+        }
       });
     });
   }

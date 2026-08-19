@@ -10,3 +10,4 @@ export 'tray_manager.dart';
 export 'vpn_manager.dart';
 export 'window_manager.dart';
 export 'windows_mobile_hotspot_detector.dart';
+export 'windows_mobile_hotspot_diagnostics.dart';

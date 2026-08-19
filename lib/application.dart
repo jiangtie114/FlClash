@@ -116,16 +116,49 @@ class ApplicationState extends ConsumerState<Application> {
           onWindowsMobileHotspotChanged: (active) async {
             final previous = ref.read(windowsMobileHotspotProvider);
             ref.read(windowsMobileHotspotProvider.notifier).value = active;
+            final realTunEnabled = ref.read(realTunEnableProvider);
+            final isStart = ref.read(isStartProvider);
             commonPrint.log('windowsMobileHotspotChanged active=$active');
+            await windowsMobileHotspotDiagnostics.recordEvent(
+              'hotspot_transition',
+              {
+                'active': active,
+                'previous': previous,
+                'realTunEnabled': realTunEnabled,
+                'isStart': isStart,
+              },
+            );
             if (previous == active || !system.isWindows) return;
-            if (!ref.read(realTunEnableProvider) ||
-                !ref.read(isStartProvider)) {
+            if (!realTunEnabled || !isStart) {
+              await windowsMobileHotspotDiagnostics.recordEvent(
+                'profile_apply_skipped',
+                {
+                  'active': active,
+                  'reason': !realTunEnabled ? 'tun_disabled' : 'core_not_started',
+                },
+              );
               return;
             }
-            await ref.read(setupActionProvider.notifier).applyProfile(
-                  force: true,
-                  silence: true,
-                );
+            try {
+              await ref.read(setupActionProvider.notifier).applyProfile(
+                    force: true,
+                    silence: true,
+                  );
+              await windowsMobileHotspotDiagnostics.recordEvent(
+                'profile_apply',
+                {'active': active, 'result': 'success'},
+              );
+            } catch (error) {
+              await windowsMobileHotspotDiagnostics.recordEvent(
+                'profile_apply',
+                {
+                  'active': active,
+                  'result': 'error',
+                  'error': error.toString(),
+                },
+              );
+              rethrow;
+            }
           },
           child: child,
         ),
