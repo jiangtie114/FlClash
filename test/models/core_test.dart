@@ -43,8 +43,12 @@ void main() {
         unifiedDelay: true,
       );
 
-      expect(params.toJson()['tun']['auto-detect-interface'], false);
-      expect(params.toJson()['tun'].containsKey('AutoDetectInterface'), false);
+      final json =
+          jsonDecode(jsonEncode(params.toJson())) as Map<String, dynamic>;
+      final tunJson = json['tun'] as Map<String, dynamic>;
+
+      expect(tunJson['auto-detect-interface'], false);
+      expect(tunJson.containsKey('AutoDetectInterface'), false);
     });
 
     test('fromJson with all fields', () {
