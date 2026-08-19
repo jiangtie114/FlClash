@@ -115,7 +115,7 @@ class ApplicationState extends ConsumerState<Application> {
           },
           onWindowsMobileHotspotChanged: (active) async {
             final previous = ref.read(windowsMobileHotspotProvider);
-            ref.read(windowsMobileHotspotProvider.notifier).state = active;
+            ref.read(windowsMobileHotspotProvider.notifier).value = active;
             commonPrint.log('windowsMobileHotspotChanged active=$active');
             if (previous == active || !system.isWindows) return;
             if (!ref.read(realTunEnableProvider) ||
