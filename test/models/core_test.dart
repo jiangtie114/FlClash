@@ -28,6 +28,25 @@ void main() {
   });
 
   group('UpdateParams', () {
+    test('passes auto-detect-interface to the core', () {
+      const params = UpdateParams(
+        tun: Tun(autoDetectInterface: false),
+        mixedPort: 7890,
+        allowLan: false,
+        findProcessMode: FindProcessMode.always,
+        mode: Mode.rule,
+        logLevel: LogLevel.error,
+        ipv6: false,
+        tcpConcurrent: true,
+        interfaceName: '以太网',
+        externalController: ExternalControllerStatus.close,
+        unifiedDelay: true,
+      );
+
+      expect(params.toJson()['tun']['auto-detect-interface'], false);
+      expect(params.toJson()['tun'].containsKey('AutoDetectInterface'), false);
+    });
+
     test('fromJson with all fields', () {
       final json = {
         'tun': {'enable': true},

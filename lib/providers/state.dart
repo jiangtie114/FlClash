@@ -84,7 +84,10 @@ UpdateParams updateParams(Ref ref) {
   return ref.watch(
     patchClashConfigProvider.select(
       (state) => UpdateParams(
-        tun: state.tun.getRealTun(routeMode),
+        tun: state.tun.getRealTun(
+          routeMode,
+          interfaceName: state.interfaceName,
+        ),
         allowLan: state.allowLan,
         findProcessMode: state.findProcessMode,
         mode: state.mode,

@@ -219,6 +219,9 @@ abstract class Tun with _$Tun {
     @Default(false) bool enable,
     @Default(appName) String device,
     @JsonKey(name: 'auto-route') @Default(false) bool autoRoute,
+    @JsonKey(name: 'auto-detect-interface')
+    @Default(true)
+    bool autoDetectInterface,
     @Default(TunStack.mixed) TunStack stack,
     @JsonKey(includeIfNull: false) int? mtu,
     @JsonKey(name: 'dns-hijack') @Default(['any:53']) List<String> dnsHijack,
@@ -240,12 +243,19 @@ abstract class Tun with _$Tun {
 }
 
 extension TunExt on Tun {
-  Tun getRealTun(RouteMode routeMode) {
+  Tun getRealTun(
+    RouteMode routeMode, {
+    String interfaceName = '',
+  }) {
     final mRouteAddress = routeMode == RouteMode.bypassPrivate
         ? defaultBypassPrivateRouteAddress
         : routeAddress;
     return switch (system.isDesktop) {
-      true => copyWith(autoRoute: true, routeAddress: []),
+      true => copyWith(
+        autoRoute: true,
+        autoDetectInterface: interfaceName.isEmpty,
+        routeAddress: [],
+      ),
       false => copyWith(
         autoRoute: mRouteAddress.isEmpty ? true : false,
         routeAddress: mRouteAddress,

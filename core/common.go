@@ -231,6 +231,9 @@ func updateConfig(params *UpdateParams) {
 		general.Tun.Enable = params.Tun.Enable
 		general.Tun.AutoRoute = *params.Tun.AutoRoute
 		general.Tun.Device = *params.Tun.Device
+		if params.Tun.AutoDetectInterface != nil {
+			general.Tun.AutoDetectInterface = *params.Tun.AutoDetectInterface
+		}
 		if params.Tun.MTU == nil {
 			general.Tun.MTU = defaultTunMTU
 		} else {

@@ -394,6 +394,32 @@ void main() {
   });
 
   group('Tun JSON round-trip', () {
+    test('auto-detect-interface defaults to true and uses the mihomo key', () {
+      final json = const Tun().toJson();
+
+      expect(json['auto-detect-interface'], true);
+      expect(json.containsKey('AutoDetectInterface'), false);
+    });
+
+    test('explicit outbound interface disables auto detection on desktop', () {
+      final tun = const Tun().getRealTun(
+        RouteMode.config,
+        interfaceName: '以太网',
+      );
+
+      if (system.isDesktop) {
+        expect(tun.autoDetectInterface, false);
+      }
+    });
+
+    test('automatic outbound interface keeps auto detection on desktop', () {
+      final tun = const Tun().getRealTun(RouteMode.config);
+
+      if (system.isDesktop) {
+        expect(tun.autoDetectInterface, true);
+      }
+    });
+
     test('default MTU is omitted from JSON', () {
       final json = const Tun().toJson();
 
