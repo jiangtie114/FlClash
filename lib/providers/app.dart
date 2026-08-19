@@ -20,6 +20,14 @@ class RealTunEnable extends _$RealTunEnable with AutoDisposeNotifierMixin {
     return false;
   }
 }
+@Riverpod(keepAlive: true)
+class WindowsMobileHotspot extends _$WindowsMobileHotspot
+    with AutoDisposeNotifierMixin {
+  @override
+  bool build() {
+    return false;
+  }
+}
 
 @Riverpod(keepAlive: true)
 class Logs extends _$Logs with AutoDisposeNotifierMixin {
