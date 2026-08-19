@@ -81,13 +81,19 @@ UpdateParams updateParams(Ref ref) {
   final routeMode = ref.watch(
     networkSettingProvider.select((state) => state.routeMode),
   );
+  final hotspotActive = ref.watch(windowsMobileHotspotProvider);
+  final tun = applyWindowsMobileHotspotDnsPolicy(
+    ref.read(patchClashConfigProvider).tun.getRealTun(
+          routeMode,
+          interfaceName: ref.read(patchClashConfigProvider).interfaceName,
+        ),
+    hotspotActive: hotspotActive,
+    isWindows: system.isWindows,
+  );
   return ref.watch(
     patchClashConfigProvider.select(
       (state) => UpdateParams(
-        tun: state.tun.getRealTun(
-          routeMode,
-          interfaceName: state.interfaceName,
-        ),
+        tun: tun,
         allowLan: state.allowLan,
         findProcessMode: state.findProcessMode,
         mode: state.mode,

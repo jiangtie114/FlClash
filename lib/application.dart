@@ -113,6 +113,20 @@ class ApplicationState extends ConsumerState<Application> {
             }
             _preHasVpn = hasVpn;
           },
+          onWindowsMobileHotspotChanged: (active) async {
+            final previous = ref.read(windowsMobileHotspotProvider);
+            ref.read(windowsMobileHotspotProvider.notifier).state = active;
+            commonPrint.log('windowsMobileHotspotChanged active=$active');
+            if (previous == active || !system.isWindows) return;
+            if (!ref.read(realTunEnableProvider) ||
+                !ref.read(isStartProvider)) {
+              return;
+            }
+            await ref.read(setupActionProvider.notifier).applyProfile(
+                  force: true,
+                  silence: true,
+                );
+          },
           child: child,
         ),
       ),

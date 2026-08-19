@@ -274,12 +274,15 @@ class SetupAction extends _$SetupAction {
       proxyGroups.addAll(setupState.proxyGroups);
       rules.addAll(setupState.rules);
     }
-    final realPatchConfig = patchConfig.copyWith(
-      tun: patchConfig.tun.getRealTun(
+    final runtimeTun = applyWindowsMobileHotspotDnsPolicy(
+      patchConfig.tun.getRealTun(
         routeMode,
         interfaceName: patchConfig.interfaceName,
       ),
+      hotspotActive: ref.read(windowsMobileHotspotProvider),
+      isWindows: system.isWindows,
     );
+    final realPatchConfig = patchConfig.copyWith(tun: runtimeTun);
     Map<String, dynamic> rawConfig = configMap;
     if (scriptContent?.isNotEmpty == true) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
