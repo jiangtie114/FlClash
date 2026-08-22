@@ -42,7 +42,9 @@ async fn run_windows_service() -> anyhow::Result<()> {
     let (shutdown_sender, shutdown_receiver) = oneshot::channel::<()>();
     let shutdown_sender = Arc::new(Mutex::new(Some(shutdown_sender)));
     let control_shutdown_sender = shutdown_sender.clone();
-    let status_slot = Arc::new(Mutex::new(None));
+    let status_slot = Arc::new(Mutex::new(
+        None::<service_control_handler::ServiceStatusHandle>,
+    ));
     let control_status_slot = status_slot.clone();
     let status_handle = service_control_handler::register(
         SERVICE_NAME,
