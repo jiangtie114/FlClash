@@ -81,6 +81,7 @@ class CommonAction extends _$CommonAction {
 @Riverpod(keepAlive: true)
 class SetupAction extends _$SetupAction {
   Timer? _updateTimer;
+  Future<void> _configUpdateQueue = Future<void>.value();
   DateTime? startTime;
 
   bool get isStart => startTime != null && startTime!.isBeforeNow;
@@ -182,46 +183,95 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  Future<void> updateConfigDebounce() async {
-    debouncer.call(FunctionTag.updateConfig, () async {
-      await globalState.safeRun(() async {
-        final updateParams = ref.read(updateParamsProvider);
-        final hotspotActive = ref.read(windowsMobileHotspotProvider);
-        final res = await _requestAdmin(updateParams.tun.enable);
-        if (res.isError) return;
-        final realTunEnable = ref.read(realTunEnableProvider);
-        try {
-          final message = await coreController.updateConfig(
-            updateParams.copyWith.tun(enable: realTunEnable),
-          );
-          await windowsMobileHotspotDiagnostics.recordEvent(
-            'core_update_config',
-            {
-              'hotspotActive': hotspotActive,
-              'configuredTunEnabled': updateParams.tun.enable,
-              'realTunEnabled': realTunEnable,
-              'dnsHijack': updateParams.tun.dnsHijack,
-              'result': message.isEmpty ? 'success' : 'core_message',
-              if (message.isNotEmpty) 'message': message,
-            },
-          );
-          ref.read(checkIpNumProvider.notifier).add();
-          if (message.isNotEmpty) throw message;
-        } catch (error) {
-          await windowsMobileHotspotDiagnostics.recordEvent(
-            'core_update_config',
-            {
-              'hotspotActive': hotspotActive,
-              'configuredTunEnabled': updateParams.tun.enable,
-              'realTunEnabled': realTunEnable,
-              'result': 'error',
-              'error': error.toString(),
-            },
-          );
-          rethrow;
-        }
-      });
+  void updateConfigDebounce() {
+    debouncer.call(FunctionTag.updateConfig, () {
+      unawaited(_enqueueConfigUpdate(source: 'provider_change'));
     });
+  }
+
+  Future<bool> updateConfigForHotspotTransition({
+    required bool expectedHotspotActive,
+  }) async {
+    debouncer.cancel(FunctionTag.updateConfig);
+    return _enqueueConfigUpdate(
+      source: 'hotspot_transition',
+      expectedHotspotActive: expectedHotspotActive,
+    );
+  }
+
+  Future<bool> _enqueueConfigUpdate({
+    required String source,
+    bool? expectedHotspotActive,
+  }) async {
+    final previousUpdate = _configUpdateQueue;
+    final completer = Completer<void>();
+    _configUpdateQueue = completer.future;
+    try {
+      await previousUpdate;
+    } catch (_) {}
+    try {
+      if (expectedHotspotActive != null &&
+          ref.read(windowsMobileHotspotProvider) != expectedHotspotActive) {
+        await windowsMobileHotspotDiagnostics.recordEvent(
+          'core_update_config_skipped',
+          {
+            'source': source,
+            'expectedHotspotActive': expectedHotspotActive,
+            'actualHotspotActive': ref.read(windowsMobileHotspotProvider),
+            'reason': 'hotspot_state_changed',
+          },
+        );
+        return false;
+      }
+      return await _updateConfig(source: source);
+    } finally {
+      completer.complete();
+    }
+  }
+
+  Future<bool> _updateConfig({required String source}) async {
+    var success = false;
+    await globalState.safeRun(() async {
+      final updateParams = ref.read(updateParamsProvider);
+      final hotspotActive = ref.read(windowsMobileHotspotProvider);
+      final res = await _requestAdmin(updateParams.tun.enable);
+      if (res.isError) return;
+      final realTunEnable = ref.read(realTunEnableProvider);
+      try {
+        final message = await coreController.updateConfig(
+          updateParams.copyWith.tun(enable: realTunEnable),
+        );
+        await windowsMobileHotspotDiagnostics.recordEvent(
+          'core_update_config',
+          {
+            'source': source,
+            'hotspotActive': hotspotActive,
+            'configuredTunEnabled': updateParams.tun.enable,
+            'realTunEnabled': realTunEnable,
+            'dnsHijack': updateParams.tun.dnsHijack,
+            'result': message.isEmpty ? 'success' : 'core_message',
+            if (message.isNotEmpty) 'message': message,
+          },
+        );
+        ref.read(checkIpNumProvider.notifier).add();
+        if (message.isNotEmpty) throw message;
+        success = true;
+      } catch (error) {
+        await windowsMobileHotspotDiagnostics.recordEvent(
+          'core_update_config',
+          {
+            'source': source,
+            'hotspotActive': hotspotActive,
+            'configuredTunEnabled': updateParams.tun.enable,
+            'realTunEnabled': realTunEnable,
+            'result': 'error',
+            'error': error.toString(),
+          },
+        );
+        rethrow;
+      }
+    });
+    return success;
   }
 
   void tryCheckIp() {
@@ -238,11 +288,6 @@ class SetupAction extends _$SetupAction {
     debouncer.call(FunctionTag.applyProfile, (silence, force) {
       applyProfile(silence: silence, force: force);
     }, args: [silence, force]);
-  }
-
-  Future<void> applyProfileForHotspotTransition() async {
-    debouncer.cancel(FunctionTag.updateConfig);
-    await applyProfile(force: true, silence: true);
   }
 
   void changeMode(Mode mode) {

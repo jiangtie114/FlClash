@@ -3,6 +3,68 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('Windows hotspot config update decision', () {
+    test('uses a targeted config update for both transition directions', () {
+      for (final transition in [(false, true), (true, false)]) {
+        final decision = decideWindowsMobileHotspotConfigUpdate(
+          previous: transition.$1,
+          active: transition.$2,
+          isWindows: true,
+          realTunEnabled: true,
+          isStart: true,
+        );
+
+        expect(
+          decision,
+          WindowsMobileHotspotConfigUpdateDecision.updateConfig,
+        );
+      }
+    });
+
+    test('skips updates that cannot affect a running Windows TUN', () {
+      expect(
+        decideWindowsMobileHotspotConfigUpdate(
+          previous: false,
+          active: false,
+          isWindows: true,
+          realTunEnabled: true,
+          isStart: true,
+        ),
+        WindowsMobileHotspotConfigUpdateDecision.unchanged,
+      );
+      expect(
+        decideWindowsMobileHotspotConfigUpdate(
+          previous: false,
+          active: true,
+          isWindows: false,
+          realTunEnabled: true,
+          isStart: true,
+        ),
+        WindowsMobileHotspotConfigUpdateDecision.unsupportedPlatform,
+      );
+      expect(
+        decideWindowsMobileHotspotConfigUpdate(
+          previous: false,
+          active: true,
+          isWindows: true,
+          realTunEnabled: false,
+          isStart: true,
+        ),
+        WindowsMobileHotspotConfigUpdateDecision.tunDisabled,
+      );
+      expect(
+        decideWindowsMobileHotspotConfigUpdate(
+          previous: false,
+          active: true,
+          isWindows: true,
+          realTunEnabled: true,
+          isStart: false,
+        ),
+        WindowsMobileHotspotConfigUpdateDecision.coreNotStarted,
+      );
+    });
+  });
+
   test('disables DNS hijacking only while Windows hotspot is active', () {
     const tun = Tun(enable: true, dnsHijack: ['any:53']);
 

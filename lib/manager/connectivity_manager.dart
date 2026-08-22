@@ -29,14 +29,22 @@ class ConnectivityManager extends StatefulWidget {
 }
 
 class _ConnectivityManagerState extends State<ConnectivityManager> {
+  static const _transitionDiagnosticDelays = [
+    Duration(seconds: 3),
+    Duration(seconds: 10),
+    Duration(seconds: 30),
+  ];
+
   late StreamSubscription subscription;
   Timer? _hotspotTimer;
+  final List<Timer> _transitionDiagnosticTimers = [];
   bool? _hotspotActive;
   bool? _hotspotCandidate;
   int _hotspotCandidateCount = 0;
   bool _hotspotProbeRunning = false;
   DateTime? _lastDiagnosticProbeAt;
   final _hotspotDetector = const WindowsMobileHotspotDetector();
+  Future<void> _diagnosticProbeQueue = Future<void>.value();
 
   @override
   void initState() {
@@ -90,7 +98,11 @@ class _ConnectivityManagerState extends State<ConnectivityManager> {
       }
       _hotspotCandidateCount++;
       if (_hotspotCandidateCount < 2 || _hotspotActive == active) return;
+      final hadConfirmedState = _hotspotActive != null;
       _hotspotActive = active;
+      if (hadConfirmedState) {
+        _scheduleTransitionDiagnostics(active);
+      }
       await widget.onWindowsMobileHotspotChanged?.call(active);
     } finally {
       _hotspotProbeRunning = false;
@@ -100,20 +112,65 @@ class _ConnectivityManagerState extends State<ConnectivityManager> {
   Future<void> _recordHotspotProbe(
     WindowsMobileHotspotProbe probe, {
     required String reason,
-  }) async {
-    final detailedProbe = await _hotspotDetector.probe(
-      includeDiagnostics: true,
-    );
-    await windowsMobileHotspotDiagnostics.recordProbe(
-      detailedProbe.error == null ? detailedProbe : probe,
+  }) {
+    return _enqueueDiagnosticProbe(
       reason: reason,
+      fallbackProbe: probe,
     );
+  }
+
+  void _scheduleTransitionDiagnostics(bool active) {
+    for (final timer in _transitionDiagnosticTimers) {
+      timer.cancel();
+    }
+    _transitionDiagnosticTimers.clear();
+    for (final delay in _transitionDiagnosticDelays) {
+      _transitionDiagnosticTimers.add(
+        Timer(delay, () {
+          if (!mounted) return;
+          unawaited(
+            _recordHotspotSnapshot(
+              reason:
+                  'transition_${active ? 'active' : 'inactive'}_${delay.inSeconds}s',
+            ),
+          );
+        }),
+      );
+    }
+  }
+
+  Future<void> _recordHotspotSnapshot({required String reason}) {
+    return _enqueueDiagnosticProbe(reason: reason);
+  }
+
+  Future<void> _enqueueDiagnosticProbe({
+    required String reason,
+    WindowsMobileHotspotProbe? fallbackProbe,
+  }) {
+    _diagnosticProbeQueue = _diagnosticProbeQueue
+        .catchError((Object _) {})
+        .then((_) async {
+          if (!mounted) return;
+          final detailedProbe = await _hotspotDetector.probe(
+            includeDiagnostics: true,
+          );
+          await windowsMobileHotspotDiagnostics.recordProbe(
+            detailedProbe.error == null
+                ? detailedProbe
+                : fallbackProbe ?? detailedProbe,
+            reason: reason,
+          );
+        });
+    return _diagnosticProbeQueue;
   }
 
   @override
   void dispose() {
     subscription.cancel();
     _hotspotTimer?.cancel();
+    for (final timer in _transitionDiagnosticTimers) {
+      timer.cancel();
+    }
     super.dispose();
   }
 
