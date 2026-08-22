@@ -32,5 +32,20 @@ void main() {
         'split-per-abi',
       ]);
     });
+
+    test('pins flutter_distributor to the verified revision', () {
+      expect(setup.createFlutterDistributorActivationArgs(), [
+        'pub',
+        'global',
+        'activate',
+        '-s',
+        'git',
+        'https://github.com/chen08209/flutter_distributor.git',
+        '--git-ref',
+        '84cdf665fb35158eda01ffb40e3423273f334409',
+        '--git-path',
+        'packages/flutter_distributor',
+      ]);
+    });
   });
 }

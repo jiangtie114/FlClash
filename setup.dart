@@ -23,6 +23,9 @@ const _hostPlatform = {
   'windows': 'windows',
 };
 
+const _flutterDistributorGitRef =
+    '84cdf665fb35158eda01ffb40e3423273f334409';
+
 Future<void> main(List<String> args) async {
   final parser = createSetupArgParser();
 
@@ -111,6 +114,21 @@ List<String> createFlutterBuildArgs({
   return flutterBuildArgs;
 }
 
+List<String> createFlutterDistributorActivationArgs() {
+  return [
+    'pub',
+    'global',
+    'activate',
+    '-s',
+    'git',
+    'https://github.com/chen08209/flutter_distributor.git',
+    '--git-ref',
+    _flutterDistributorGitRef,
+    '--git-path',
+    'packages/flutter_distributor',
+  ];
+}
+
 String _getTargets(String platform, String arch, String? customTargets) {
   if (customTargets != null) return customTargets;
   if (platform == 'linux' && arch == 'amd64') return 'deb,appimage,rpm';
@@ -156,18 +174,10 @@ Future<int> _package(
   final depExit = await _ensureDependencies(platform, arch);
   if (depExit != 0) return depExit;
 
-  final activateResult = await Process.run('dart', [
-    'pub',
-    'global',
-    'activate',
-    '-s',
-    'git',
-    'https://github.com/chen08209/flutter_distributor.git',
-    '--git-ref',
-    'FlClash',
-    '--git-path',
-    'packages/flutter_distributor',
-  ]);
+  final activateResult = await Process.run(
+    'dart',
+    createFlutterDistributorActivationArgs(),
+  );
   if (activateResult.exitCode != 0) {
     stderr.write(activateResult.stderr);
     return activateResult.exitCode;
