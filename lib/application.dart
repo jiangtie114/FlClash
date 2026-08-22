@@ -116,6 +116,10 @@ class ApplicationState extends ConsumerState<Application> {
           onWindowsMobileHotspotChanged: (active) async {
             final previous = ref.read(windowsMobileHotspotProvider);
             ref.read(windowsMobileHotspotProvider.notifier).value = active;
+            final configuredTunEnabled = ref
+                .read(patchClashConfigProvider)
+                .tun
+                .enable;
             final realTunEnabled = ref.read(realTunEnableProvider);
             final isStart = ref.read(isStartProvider);
             commonPrint.log('windowsMobileHotspotChanged active=$active');
@@ -124,6 +128,7 @@ class ApplicationState extends ConsumerState<Application> {
               {
                 'active': active,
                 'previous': previous,
+                'configuredTunEnabled': configuredTunEnabled,
                 'realTunEnabled': realTunEnabled,
                 'isStart': isStart,
               },
@@ -135,24 +140,33 @@ class ApplicationState extends ConsumerState<Application> {
                 {
                   'active': active,
                   'reason': !realTunEnabled ? 'tun_disabled' : 'core_not_started',
+                  'configuredTunEnabled': configuredTunEnabled,
+                  'realTunEnabled': realTunEnabled,
+                  'isStart': isStart,
                 },
               );
               return;
             }
             try {
-              await ref.read(setupActionProvider.notifier).applyProfile(
-                    force: true,
-                    silence: true,
-                  );
+              await ref
+                  .read(setupActionProvider.notifier)
+                  .applyProfileForHotspotTransition();
               await windowsMobileHotspotDiagnostics.recordEvent(
                 'profile_apply',
-                {'active': active, 'result': 'success'},
+                {
+                  'active': active,
+                  'configuredTunEnabled': configuredTunEnabled,
+                  'realTunEnabled': realTunEnabled,
+                  'result': 'success',
+                },
               );
             } catch (error) {
               await windowsMobileHotspotDiagnostics.recordEvent(
                 'profile_apply',
                 {
                   'active': active,
+                  'configuredTunEnabled': configuredTunEnabled,
+                  'realTunEnabled': realTunEnabled,
                   'result': 'error',
                   'error': error.toString(),
                 },

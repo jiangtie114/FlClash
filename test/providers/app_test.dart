@@ -31,6 +31,27 @@ void main() {
       container.read(realTunEnableProvider.notifier).update((_) => true);
       expect(container.read(realTunEnableProvider), true);
     });
+
+    test('retains actual state after the last listener is removed', () async {
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          realTunEnableProvider.overrideWithBuild((_, _) => false),
+        ],
+      );
+      final subscription = container.listen(
+        realTunEnableProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
+      container.read(realTunEnableProvider.notifier).update((_) => true);
+      expect(subscription.read(), true);
+
+      subscription.close();
+      await container.pump();
+
+      expect(container.read(realTunEnableProvider), true);
+    });
   });
 
   group('Packages provider', () {

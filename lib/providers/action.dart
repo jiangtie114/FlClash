@@ -198,7 +198,8 @@ class SetupAction extends _$SetupAction {
             'core_update_config',
             {
               'hotspotActive': hotspotActive,
-              'tunEnable': updateParams.tun.enable,
+              'configuredTunEnabled': updateParams.tun.enable,
+              'realTunEnabled': realTunEnable,
               'dnsHijack': updateParams.tun.dnsHijack,
               'result': message.isEmpty ? 'success' : 'core_message',
               if (message.isNotEmpty) 'message': message,
@@ -211,6 +212,8 @@ class SetupAction extends _$SetupAction {
             'core_update_config',
             {
               'hotspotActive': hotspotActive,
+              'configuredTunEnabled': updateParams.tun.enable,
+              'realTunEnabled': realTunEnable,
               'result': 'error',
               'error': error.toString(),
             },
@@ -235,6 +238,11 @@ class SetupAction extends _$SetupAction {
     debouncer.call(FunctionTag.applyProfile, (silence, force) {
       applyProfile(silence: silence, force: force);
     }, args: [silence, force]);
+  }
+
+  Future<void> applyProfileForHotspotTransition() async {
+    debouncer.cancel(FunctionTag.updateConfig);
+    await applyProfile(force: true, silence: true);
   }
 
   void changeMode(Mode mode) {
