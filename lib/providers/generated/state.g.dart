@@ -187,7 +187,7 @@ final class UpdateParamsProvider
   }
 }
 
-String _$updateParamsHash() => r'6f471ce2a4114291cc7dc725723911764c8c3cd9';
+String _$updateParamsHash() => r'adf49c7cb32a4d73f61f07c436d5afd79f7cff5f';
 
 @ProviderFor(proxyState)
 final proxyStateProvider = ProxyStateProvider._();

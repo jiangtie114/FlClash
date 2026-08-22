@@ -20,7 +20,7 @@ final class RealTunEnableProvider
         argument: null,
         retry: null,
         name: r'realTunEnableProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -41,9 +41,62 @@ final class RealTunEnableProvider
   }
 }
 
-String _$realTunEnableHash() => r'f2c88f5031d1f97665c10f70121082c4f6d6c99d';
+String _$realTunEnableHash() => r'26ba5bc8e202658b14c382419f5b9b8ea946479b';
 
 abstract class _$RealTunEnable extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(WindowsMobileHotspot)
+final windowsMobileHotspotProvider = WindowsMobileHotspotProvider._();
+
+final class WindowsMobileHotspotProvider
+    extends $NotifierProvider<WindowsMobileHotspot, bool> {
+  WindowsMobileHotspotProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'windowsMobileHotspotProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$windowsMobileHotspotHash();
+
+  @$internal
+  @override
+  WindowsMobileHotspot create() => WindowsMobileHotspot();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$windowsMobileHotspotHash() =>
+    r'0c53795bed8cdacfcd97ad35d9fc39a500192aef';
+
+abstract class _$WindowsMobileHotspot extends $Notifier<bool> {
   bool build();
   @$mustCallSuper
   @override

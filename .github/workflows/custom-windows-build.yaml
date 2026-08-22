@@ -51,14 +51,6 @@ jobs:
       - name: Generate models and providers
         run: dart run build_runner build --delete-conflicting-outputs
 
-      - name: Upload generated provider sources
-        uses: actions/upload-artifact@v4
-        with:
-          name: FlClash-generated-provider-sources
-          path: lib/providers/generated/
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Generate localizations
         run: dart run intl_utils:generate
 
