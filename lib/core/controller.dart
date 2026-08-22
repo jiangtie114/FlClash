@@ -76,8 +76,8 @@ class CoreController {
     return _interface.init(InitParams(homeDir: homeDirPath, version: version));
   }
 
-  Future<void> shutdown(bool isUser) async {
-    await _interface.shutdown(isUser);
+  Future<bool> shutdown(bool isUser) async {
+    return _interface.shutdown(isUser);
   }
 
   FutureOr<bool> get isInit => _interface.isInit;

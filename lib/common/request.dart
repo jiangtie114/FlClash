@@ -183,6 +183,47 @@ class Request {
       return false;
     }
   }
+
+  Future<Map<String, dynamic>> applyWindowsHotspotIcs({
+    required int appPid,
+  }) {
+    return _postWindowsHotspotIcs(
+      'apply',
+      data: {'appPid': appPid},
+    );
+  }
+
+  Future<Map<String, dynamic>> heartbeatWindowsHotspotIcs({
+    required String leaseId,
+  }) {
+    return _postWindowsHotspotIcs(
+      'heartbeat',
+      data: {'leaseId': leaseId},
+    );
+  }
+
+  Future<Map<String, dynamic>> restoreWindowsHotspotIcs() {
+    return _postWindowsHotspotIcs('restore');
+  }
+
+  Future<Map<String, dynamic>> _postWindowsHotspotIcs(
+    String operation, {
+    Map<String, dynamic>? data,
+  }) async {
+    final response = await dio
+        .post<Map<String, dynamic>>(
+          'http://$localhost:$helperPort/hotspot-ics/$operation',
+          data: data,
+          options: Options(responseType: ResponseType.json),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != HttpStatus.ok || response.data == null) {
+      throw StateError(
+        'Windows hotspot ICS helper returned HTTP ${response.statusCode}',
+      );
+    }
+    return response.data!;
+  }
 }
 
 final request = Request();

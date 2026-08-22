@@ -19,24 +19,168 @@ ArchitecturesAllowed={{ARCH}}
 ArchitecturesInstallIn64BitMode={{ARCH}}
 
 [Code]
-procedure KillProcesses;
+var
+  HelperServiceExistedBeforeSetup: Boolean;
+
+function RunPowerShell(const Script: String): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(
+    ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Script + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+function HelperServiceExists(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\sc.exe'), 'query FlClashHelperService', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+function IcsJournalExists(): Boolean;
+var
+  JournalDir: String;
+begin
+  JournalDir := ExpandConstant('{commonappdata}\FlClashHelperService');
+  Result := FileExists(JournalDir + '\ics-transaction-a.json') or
+    FileExists(JournalDir + '\ics-transaction-b.json');
+end;
+
+function RestoreIcsBeforeServiceStop(): Boolean;
+var
+  Attempt: Integer;
+  ResultCode: Integer;
+  RestoreScript: String;
+begin
+  if HelperServiceExists() then
+  begin
+    Exec(ExpandConstant('{sys}\sc.exe'), 'start FlClashHelperService', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+    RestoreScript :=
+      '$response = Invoke-RestMethod -UseBasicParsing -Method Post ' +
+      '-Uri http://127.0.0.1:47890/hotspot-ics/restore -TimeoutSec 5; ' +
+      'if (($response.success -ne $true) -or ($response.state -ne ''inactive'')) { exit 2 }';
+    for Attempt := 1 to 20 do
+    begin
+      if RunPowerShell(RestoreScript) then
+      begin
+        Result := True;
+        exit;
+      end;
+      Sleep(500);
+    end;
+  end;
+
+  { Pre-ICS installations have neither a recoverable journal nor this endpoint. }
+  Result := not IcsJournalExists();
+end;
+
+function StopHelperService(): Boolean;
+var
+  Attempt: Integer;
+  ResultCode: Integer;
+begin
+  if not HelperServiceExists() then
+  begin
+    Result := True;
+    exit;
+  end;
+
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop FlClashHelperService', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  for Attempt := 1 to 120 do
+  begin
+    if RunPowerShell(
+      '$service = Get-Service -Name FlClashHelperService -ErrorAction SilentlyContinue; ' +
+      'if (($null -ne $service) -and ($service.Status -ne ''Stopped'')) { exit 2 }') then
+    begin
+      Result := True;
+      exit;
+    end;
+    Sleep(500);
+  end;
+  Result := False;
+end;
+
+procedure KillApplicationProcesses;
 var
   Processes: TArrayOfString;
   i: Integer;
   ResultCode: Integer;
 begin
-  Processes := ['FlClash.exe', 'FlClashCore.exe', 'FlClashHelperService.exe'];
+  Processes := ['FlClash.exe', 'FlClashCore.exe'];
 
   for i := 0 to GetArrayLength(Processes)-1 do
   begin
-    Exec('taskkill', '/f /im ' + Processes[i], '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im ' + Processes[i], '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
+end;
+
+function PrepareForReplacement(const RemoveService: Boolean): Boolean;
+var
+  ResultCode: Integer;
+begin
+  if not RestoreIcsBeforeServiceStop() then
+  begin
+    MsgBox('FlClash 无法确认 Windows 共享网络已恢复。为防止留下错误的 ICS 配置，本次操作已取消；Helper 会继续自动重试恢复。',
+      mbCriticalError, MB_OK);
+    Result := False;
+    exit;
+  end;
+
+  if not StopHelperService() then
+  begin
+    MsgBox('FlClash Helper 尚未安全停止。为防止覆盖正在执行恢复的 Helper，本次操作已取消。',
+      mbCriticalError, MB_OK);
+    Result := False;
+    exit;
+  end;
+
+  KillApplicationProcesses;
+  if RemoveService and HelperServiceExists() then
+  begin
+    if not (Exec(ExpandConstant('{sys}\sc.exe'), 'delete FlClashHelperService', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0)) then
+    begin
+      MsgBox('FlClash Helper 服务无法删除，本次卸载已取消。', mbCriticalError, MB_OK);
+      Result := False;
+      exit;
+    end;
+  end;
+  Result := True;
 end;
 
 function InitializeSetup(): Boolean;
 begin
-  KillProcesses;
-  Result := True;
+  HelperServiceExistedBeforeSetup := HelperServiceExists();
+  Result := PrepareForReplacement(False);
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := PrepareForReplacement(True);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if (CurStep = ssPostInstall) and HelperServiceExistedBeforeSetup and
+    HelperServiceExists() then
+  begin
+    Exec(ExpandConstant('{sys}\sc.exe'),
+      'failure FlClashHelperService reset= 86400 actions= restart/5000/restart/15000/restart/60000',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec(ExpandConstant('{sys}\sc.exe'), 'failureflag FlClashHelperService 1', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec(ExpandConstant('{sys}\sc.exe'), 'start FlClashHelperService', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
 end;
 
 [Languages]
@@ -81,3 +225,6 @@ Name: "{autoprograms}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"
 Name: "{autodesktop}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"; Tasks: desktopicon
 [Run]
 Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{commonappdata}\FlClashHelperService"

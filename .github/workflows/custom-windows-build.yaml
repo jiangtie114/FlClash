@@ -48,6 +48,9 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Test Windows helper ICS recovery
+        run: cargo test --locked --features windows-service --manifest-path services/helper/Cargo.toml
+
       - name: Generate models and providers
         run: dart run build_runner build --delete-conflicting-outputs
 

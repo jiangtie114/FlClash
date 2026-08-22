@@ -6,6 +6,7 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/windows_mobile_hotspot_diagnostics.dart';
+import 'package:fl_clash/manager/windows_hotspot_ics_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/service.dart';
@@ -127,6 +128,7 @@ class SetupAction extends _$SetupAction {
     startTime = null;
     _updateTimer?.cancel();
     _updateTimer = null;
+    await _enqueueRestoreWindowsHotspotIcs(reason: 'proxy_stopped');
     await coreController.stopListener();
   }
 
@@ -199,6 +201,27 @@ class SetupAction extends _$SetupAction {
     );
   }
 
+  Future<bool> restoreWindowsHotspotIcsForLifecycle({
+    required String reason,
+  }) {
+    debouncer.cancel(FunctionTag.updateConfig);
+    return _enqueueRestoreWindowsHotspotIcs(reason: reason);
+  }
+
+  Future<bool> _enqueueRestoreWindowsHotspotIcs({
+    required String reason,
+  }) async {
+    final previousUpdate = _configUpdateQueue;
+    final completer = Completer<void>();
+    _configUpdateQueue = completer.future;
+    try {
+      await previousUpdate.catchError((Object _) {});
+      return await _restoreWindowsHotspotIcs(reason: reason);
+    } finally {
+      completer.complete();
+    }
+  }
+
   Future<bool> _enqueueConfigUpdate({
     required String source,
     bool? expectedHotspotActive,
@@ -223,6 +246,9 @@ class SetupAction extends _$SetupAction {
         );
         return false;
       }
+      if (expectedHotspotActive == false) {
+        await _restoreWindowsHotspotIcs(reason: 'hotspot_inactive');
+      }
       return await _updateConfig(source: source);
     } finally {
       completer.complete();
@@ -234,6 +260,12 @@ class SetupAction extends _$SetupAction {
     await globalState.safeRun(() async {
       final updateParams = ref.read(updateParamsProvider);
       final hotspotActive = ref.read(windowsMobileHotspotProvider);
+      final previousRealTunEnable = ref.read(realTunEnableProvider);
+      if (previousRealTunEnable &&
+          !updateParams.tun.enable &&
+          !await _restoreWindowsHotspotIcs(reason: 'tun_disabling')) {
+        return;
+      }
       final res = await _requestAdmin(updateParams.tun.enable);
       if (res.isError) return;
       final realTunEnable = ref.read(realTunEnableProvider);
@@ -255,6 +287,20 @@ class SetupAction extends _$SetupAction {
         );
         ref.read(checkIpNumProvider.notifier).add();
         if (message.isNotEmpty) throw message;
+        if (system.isWindows && hotspotActive && realTunEnable) {
+          final icsResponse = await windowsHotspotIcsManager.apply();
+          await _recordWindowsHotspotIcsResponse(
+            'apply',
+            icsResponse,
+            reason: source,
+          );
+          if (!icsResponse.success) {
+            await windowsHotspotIcsManager.restore();
+            throw StateError(
+              'Windows hotspot ICS apply failed: ${icsResponse.error}',
+            );
+          }
+        }
         success = true;
       } catch (error) {
         await windowsMobileHotspotDiagnostics.recordEvent(
@@ -272,6 +318,41 @@ class SetupAction extends _$SetupAction {
       }
     });
     return success;
+  }
+
+  Future<bool> _restoreWindowsHotspotIcs({required String reason}) async {
+    if (!system.isWindows) return true;
+    final response = await windowsHotspotIcsManager.restore();
+    await _recordWindowsHotspotIcsResponse(
+      'restore',
+      response,
+      reason: reason,
+    );
+    return response.success;
+  }
+
+  Future<void> _recordWindowsHotspotIcsResponse(
+    String operation,
+    WindowsHotspotIcsResponse response, {
+    required String reason,
+  }) {
+    return windowsMobileHotspotDiagnostics.recordEvent(
+      'hotspot_ics_$operation',
+      {
+        'reason': reason,
+        'result': response.success ? 'success' : 'error',
+        'state': response.state,
+        if (response.leaseId != null) 'leaseId': response.leaseId,
+        if (response.tunGuid != null) 'tunGuid': response.tunGuid,
+        if (response.tunInterfaceIndex != null)
+          'tunInterfaceIndex': response.tunInterfaceIndex,
+        if (response.hotspotGuid != null)
+          'hotspotGuid': response.hotspotGuid,
+        if (response.hotspotInterfaceIndex != null)
+          'hotspotInterfaceIndex': response.hotspotInterfaceIndex,
+        if (response.error != null) 'error': response.error,
+      },
+    );
   }
 
   void tryCheckIp() {
@@ -585,7 +666,14 @@ class CoreAction extends _$CoreAction {
     final isDisconnected =
         ref.read(coreStatusProvider) == CoreStatus.disconnected;
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-    await coreController.shutdown(!isDisconnected);
+    final stopped = await coreController.shutdown(!isDisconnected);
+    if (!stopped) {
+      commonPrint.log(
+        'Core restart cancelled because the existing core could not stop safely',
+        logLevel: LogLevel.error,
+      );
+      return;
+    }
     await connectCore();
     await initCore();
     if (start || ref.read(isStartProvider)) {
@@ -625,10 +713,13 @@ class SystemAction extends _$SystemAction {
   }
 
   Future<void> handleExit([bool needSave = false]) async {
-    Future.delayed(const Duration(seconds: 3), () {
+    Future.delayed(const Duration(seconds: 20), () {
       system.exit();
     });
     try {
+      await ref
+          .read(setupActionProvider.notifier)
+          .restoreWindowsHotspotIcsForLifecycle(reason: 'application_exit');
       await Future.wait([
         if (needSave) preferences.saveConfig(ref.read(configProvider)),
         if (macOS != null) macOS!.updateDns(true),

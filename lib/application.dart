@@ -143,6 +143,15 @@ class ApplicationState extends ConsumerState<Application> {
             );
             if (decision !=
                 WindowsMobileHotspotConfigUpdateDecision.updateConfig) {
+              if (!active || !realTunEnabled || !isStart) {
+                await ref
+                    .read(setupActionProvider.notifier)
+                    .restoreWindowsHotspotIcsForLifecycle(
+                      reason: !active
+                          ? 'hotspot_inactive_without_core_update'
+                          : 'tun_or_proxy_inactive',
+                    );
+              }
               await windowsMobileHotspotDiagnostics.recordEvent(
                 'hotspot_config_update_skipped',
                 {

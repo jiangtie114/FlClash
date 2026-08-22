@@ -132,7 +132,14 @@ class CoreService extends CoreHandlerInterface {
   Future<bool> shutdown(bool isUser) async {
     _shutdownCompleter = Completer();
     if (system.isWindows) {
-      await request.stopCoreByHelper();
+      final stoppedByHelper = await request.stopCoreByHelper();
+      if (!stoppedByHelper && _process == null) {
+        commonPrint.log(
+          'Helper refused or failed to stop the core before ICS recovery',
+          logLevel: LogLevel.error,
+        );
+        return false;
+      }
     }
     _transport.disconnected();
     _process?.kill();
