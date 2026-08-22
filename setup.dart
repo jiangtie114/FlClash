@@ -24,7 +24,7 @@ const _hostPlatform = {
 };
 
 const _flutterDistributorGitRef =
-    '84cdf665fb35158eda01ffb40e3423273f334409';
+    'd61d99fb245c72f4678609ccbff1766827fcf718';
 
 Future<void> main(List<String> args) async {
   final parser = createSetupArgParser();

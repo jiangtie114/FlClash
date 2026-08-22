@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:test/test.dart';
 
 import '../setup.dart' as setup;
@@ -42,10 +44,25 @@ void main() {
         'git',
         'https://github.com/chen08209/flutter_distributor.git',
         '--git-ref',
-        '84cdf665fb35158eda01ffb40e3423273f334409',
+        'd61d99fb245c72f4678609ccbff1766827fcf718',
         '--git-path',
         'packages/flutter_distributor',
       ]);
+    });
+
+    test('uses a project-root-relative Windows installer icon', () {
+      final config = File(
+        'windows/packaging/exe/make_config.yaml',
+      ).readAsStringSync();
+
+      expect(
+        config,
+        contains(r'setup_icon_file: windows\runner\resources\app_icon.ico'),
+      );
+      expect(
+        File('windows/runner/resources/app_icon.ico').existsSync(),
+        isTrue,
+      );
     });
   });
 }
